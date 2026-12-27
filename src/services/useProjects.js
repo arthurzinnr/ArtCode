@@ -15,7 +15,7 @@ export function useProjects() {
       });
     load().catch(() => {
       setError('Não foi possível abrir o armazenamento do navegador. Nada será salvo nesta visita.');
-      setProjects([createProject('meu-portfolio')]);
+      setProjects([]);
     });
     // mantém outras abas atualizadas
     channel.current = new BroadcastChannel('artcode');

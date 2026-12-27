@@ -176,9 +176,9 @@ async function main({ code, stdin, warmup }) {
   const module = await import('${PHP}');
   const php = new module.PhpWorker();
   const text = (e) => (Array.isArray(e.detail) ? e.detail.join('') : String(e.detail));
+  if (warmup) return void (await php.run('<?php '));
   php.addEventListener('output', (e) => out('log', text(e)));
   php.addEventListener('error', (e) => out('error', text(e)));
-  if (warmup) return void (await php.run('<?php '));
   if (stdin && php.inputString) await php.inputString(stdin + '\\n');
   await php.run(code);
 }`;
@@ -234,7 +234,10 @@ export function installPack(id) {
     let problem = '';
     runInWorker(kind, '', {}, (m) => {
       if (m.type === 'error') problem = m.text;
-      if (m.type === 'done') problem ? reject(new Error(problem)) : resolve();
+      if (m.type !== 'done') return;
+      if (!problem) return resolve();
+      const offline = /fetch|import|network|load/i.test(problem);
+      reject(new Error(offline ? `O download falhou. Verifique a internet e tente de novo. (${problem})` : problem));
     }, { warmup: true });
   });
 }

@@ -58,7 +58,7 @@ function firstProjects() {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old)) return old.filter(isProject);
   } catch { /* dados antigos ilegíveis: continuam guardados no localStorage */ }
-  return [createProject('meu-portfolio')];
+  return [];
 }
 
 export async function loadProjects() {

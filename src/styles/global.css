@@ -194,3 +194,15 @@ input[type='checkbox'] { accent-color: var(--primary); }
 .confirm button.danger { background: #c2343f; border-color: #c2343f; }
 .confirm button.danger:hover { background: #a92a34; }
 :root[data-theme='light'] :is(.output .error, .input-error, .format-error, .problem.error) { color: #b4232f; }
+
+.welcome-head { display: flex; align-items: center; gap: 18px; padding: 12px 0; }
+.welcome-head .brand img { width: 76px; }
+.welcome-head h1 { margin: 0; font-weight: 500; }
+.welcome-head p { margin: 4px 0 0; }
+.welcome-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; }
+.welcome-page button.start { display: flex; justify-content: flex-start; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--accent); }
+.welcome-page button.start:hover { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.keys { margin: 0; }
+.keys div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.keys dd { margin: 0; }
+.keys kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; background: var(--surface); white-space: nowrap; }

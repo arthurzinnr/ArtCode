@@ -4,7 +4,7 @@ export const TYPESCRIPT = 'https://cdn.jsdelivr.net/npm/typescript@5.6.3/lib/typ
 export const SQLJS = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/';
 export const CLANG = 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20542-10/gen/bundle.js';
 export const WASI_SHIM = 'https://cdn.jsdelivr.net/npm/@bjorn3/browser_wasi_shim@0.4.1/+esm';
-export const PHP = 'https://cdn.jsdelivr.net/npm/php-wasm@0.1.0/PhpWorker.mjs';
+export const PHP = 'https://cdn.jsdelivr.net/npm/php-wasm@0.0.8/PhpWorker.mjs';
 
 export const PACKS = [
   { id: 'typescript', name: 'TypeScript', kinds: ['ts'], text: 'Executa arquivos .ts.' },
