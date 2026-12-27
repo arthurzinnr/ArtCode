@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import FileIcon from '../components/FileIcon.jsx';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
@@ -23,6 +24,7 @@ function loadLayout() {
 }
 
 export default function Editor({ project, actions, settings }) {
+  const [deleting, setDeleting] = useState(null);
   const [tabs, setTabs] = useState(() => {
     const names = project ? Object.keys(project.files).sort() : [];
     const main = names.find((n) => /(^|\/)(index\.html|main\.\w+)$/i.test(n));
@@ -130,7 +132,6 @@ export default function Editor({ project, actions, settings }) {
   }
 
   function remove(node) {
-    if (!window.confirm(`Excluir "${node.path}"${node.isFolder ? ' e tudo que está dentro' : ''}?`)) return;
     actions.update(project.id, (p) => ({
       files: Object.fromEntries(Object.entries(p.files).filter(([k]) => !inside(k, node.path))),
       folders: keepParent(p.folders.filter((f) => !inside(f, node.path)), node.path),
@@ -150,7 +151,7 @@ export default function Editor({ project, actions, settings }) {
         onOpen={open}
         onCreate={create}
         onMove={move}
-        onDelete={remove}
+        onDelete={setDeleting}
       />
       <Resizer axis="x" value={layout.tree} onChange={size('tree')} min={150} max={420} label="Largura do explorador" />
       <div className="workspace">
@@ -228,6 +229,12 @@ export default function Editor({ project, actions, settings }) {
           <span className="end">{cursor && `Ln ${cursor.lineNumber}, Col ${cursor.column} · `}salvo automaticamente</span>
         </div>
       </div>
+      {deleting && (
+        <ConfirmDialog title={`Excluir "${deleting.name}"?`}
+          message={(deleting.isFolder ? 'A pasta e tudo que está dentro dela serão apagados.' : 'O arquivo será apagado.') + ' Isso não pode ser desfeito.'}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => { remove(deleting); setDeleting(null); }} />
+      )}
     </div>
   );
 }

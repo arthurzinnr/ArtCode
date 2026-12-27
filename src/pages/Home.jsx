@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import FileIcon from '../components/FileIcon.jsx';
 import Logo from '../components/Logo.jsx';
 import { TEMPLATES, templateFiles } from '../services/storage.js';
@@ -15,6 +16,7 @@ export default function Home({ projects, actions }) {
   const [message, setMessage] = useState('');
   const [name, setName] = useState('');
   const [template, setTemplate] = useState('web');
+  const [deleting, setDeleting] = useState(null);
   const [renaming, setRenaming] = useState(null); // { id, name }
 
   function create(event) {
@@ -44,10 +46,6 @@ export default function Home({ projects, actions }) {
     const next = renaming.name.trim();
     if (next) actions.update(renaming.id, () => ({ name: next }));
     setRenaming(null);
-  }
-
-  function remove(project) {
-    if (window.confirm(`Excluir "${project.name}"? Isso não pode ser desfeito.`)) actions.remove(project.id);
   }
 
   return (
@@ -101,10 +99,15 @@ export default function Home({ projects, actions }) {
             <a className="button" href={`#/editor/${p.id}`}>Abrir</a>
             <button onClick={() => setRenaming({ id: p.id, name: p.name })}>Renomear</button>
             <button onClick={() => exportZip(p)}>Exportar ZIP</button>
-            <button onClick={() => remove(p)}>Excluir</button>
+            <button onClick={() => setDeleting(p)}>Excluir</button>
           </li>
         ))}
       </ul>
+      {deleting && (
+        <ConfirmDialog title={`Excluir "${deleting.name}"?`} message="O projeto e todos os arquivos dele serão apagados. Isso não pode ser desfeito."
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => { actions.remove(deleting.id); setDeleting(null); }} />
+      )}
     </div>
   );
 }

@@ -54,6 +54,7 @@ export default function FileTree({ project, active, width, onOpen, onCreate, onM
   const [draft, setDraft] = useState(null); // { parent, isFolder } ou { rename: nó }
   const [menu, setMenu] = useState(null); // { x, y, node }
   const [drop, setDrop] = useState(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => { if (active) setSelected({ path: active, isFolder: false }); }, [active]);
 
@@ -77,6 +78,7 @@ export default function FileTree({ project, active, width, onOpen, onCreate, onM
 
   function activate(node) {
     setSelected(node);
+    setNotice('');
     if (node.isFolder) toggle(node.path);
     else onOpen(node.path);
   }
@@ -94,7 +96,7 @@ export default function FileTree({ project, active, width, onOpen, onCreate, onM
     const node = buildTree(project).find((n) => n.path === from);
     if (!node || parentOf(from) === folder) return;
     const problem = onMove(node, folder ? `${folder}/${node.name}` : node.name);
-    if (problem) window.alert(problem);
+    setNotice(problem);
   }
 
   const dragOver = (event, folder) => {
@@ -158,6 +160,7 @@ export default function FileTree({ project, active, width, onOpen, onCreate, onM
         <button className="icon" title="Nova pasta" aria-label="Nova pasta" onClick={() => startNew(true)}><Icon name="newFolder" /></button>
         <button className="icon" title="Recolher pastas" aria-label="Recolher pastas" onClick={() => setClosed(new Set(buildTree(project).filter((n) => n.isFolder).map((n) => n.path)))}><Icon name="collapse" /></button>
       </header>
+      {notice && <p className="input-error" role="alert">{notice}</p>}
       <ul className={drop === '' ? 'files drop' : 'files'}
         onClick={(e) => e.target === e.currentTarget && setSelected(null)}
         onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, node: null }); }}
