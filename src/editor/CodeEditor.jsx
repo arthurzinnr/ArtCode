@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Monaco, { loader } from '@monaco-editor/react';
 import { languageOf } from '../utils/files.js';
 
 /** Monaco é baixado de um CDN; se falhar (ex.: sem internet), usa um editor simples. */
-export default function CodeEditor({ path, value, onChange, theme, fontSize }) {
+export default function CodeEditor({ path, value, onChange, theme, fontSize, onCursor, onRun }) {
+  const run = useRef(onRun);
+  run.current = onRun;
   const [status, setStatus] = useState('loading');
 
   useEffect(() => {
@@ -42,7 +44,12 @@ export default function CodeEditor({ path, value, onChange, theme, fontSize }) {
         value={value}
         onChange={(v) => onChange(v ?? '')}
         theme={theme === 'dark' ? 'vs-dark' : 'light'}
-        options={{ fontSize, minimap: { enabled: false }, automaticLayout: true, scrollBeyondLastLine: false }}
+        options={{ fontSize, minimap: { enabled: true }, automaticLayout: true, scrollBeyondLastLine: false, wordWrap: 'on', formatOnPaste: true }}
+        onMount={(editor, monaco) => {
+          editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => run.current());
+          editor.onDidChangeCursorPosition((e) => onCursor(e.position));
+          onCursor(editor.getPosition());
+        }}
       />
     </div>
   );

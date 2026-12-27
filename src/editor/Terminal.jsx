@@ -6,7 +6,7 @@ function run(command, project) {
   const arg = args.join(' ');
   switch (name) {
     case 'help':
-      return 'Comandos simulados: help, ls, cat <arquivo>, pwd, echo <texto>, clear';
+      return 'Comandos: help, ls, cat <arquivo>, pwd, echo <texto>, clear, node <arquivo.js>, python <arquivo.py>';
     case 'ls':
       return [...allFolders(project).map((f) => f + '/'), ...Object.keys(project.files)].sort().join('\n') || '(vazio)';
     case 'cat':
@@ -20,25 +20,31 @@ function run(command, project) {
   }
 }
 
-export default function Terminal({ project }) {
+export default function Terminal({ project, onRun, hidden }) {
   const [history, setHistory] = useState([]);
   const [input, setInput] = useState('');
   const output = useRef(null);
 
-  useEffect(() => { output.current.scrollTop = output.current.scrollHeight; }, [history]);
+  useEffect(() => { output.current.scrollTop = output.current.scrollHeight; }, [history, hidden]);
 
   function submit(event) {
     event.preventDefault();
     const command = input.trim();
     setInput('');
     if (!command) return;
+    const [name, ...rest] = command.split(/\s+/);
+    const file = rest.join(' ');
+    const runs = (name === 'node' && /\.m?js$/.test(file)) || (/^python3?$/.test(name) && file.endsWith('.py'));
     if (command === 'clear') setHistory([]);
+    else if (runs && Object.hasOwn(project.files, file)) {
+      setHistory((h) => [...h, { command, result: 'Executando… veja a aba Saída.' }]);
+      onRun(file);
+    }
     else setHistory((h) => [...h, { command, result: run(command, project) }]);
   }
 
   return (
-    <section className="terminal" aria-label="Terminal demonstrativo">
-      <strong>Terminal (demonstrativo)</strong>
+    <section className="terminal" aria-label="Terminal" hidden={hidden}>
       <div className="terminal-output" ref={output}>
         {history.map((line, i) => (
           <div key={i}>
