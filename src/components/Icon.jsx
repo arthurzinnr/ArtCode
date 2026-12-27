@@ -9,6 +9,8 @@ const PATHS = {
   rename: 'M4 20h4L19 9l-4-4L4 16z',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   close: 'M6 6l12 12M18 6L6 18',
+  extensions: 'M4 4h7v7H4zM4 13h7v7H4zM13 13h7v7h-7zM15.5 3.5l5 5-3.5 3.5-5-5z',
+  format: 'M4 6h16M8 11h12M8 16h12M4 21h10',
   chevron: 'M9 6l6 6-6 6',
   collapse: 'M5 4h14v16H5zM8 12h8',
   play: 'M7 5l12 7-12 7z',

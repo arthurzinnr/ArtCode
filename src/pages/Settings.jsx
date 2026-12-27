@@ -30,7 +30,7 @@ export default function Settings({ settings, setSettings }) {
       </div>
 
       <h2>Atalhos</h2>
-      <p className="muted">Ctrl + Enter: executar · Ctrl + F: buscar · Ctrl + H: substituir · F1: todos os comandos</p>
+      <p className="muted">Ctrl + Enter: executar · Ctrl + F: buscar · Ctrl + H: substituir · Ctrl + P: abrir arquivo · Shift + Alt + F: formatar · F1: todos os comandos</p>
 
       <h2>Linguagens</h2>
       <table className="table">

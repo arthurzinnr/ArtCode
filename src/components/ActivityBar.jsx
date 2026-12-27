@@ -4,6 +4,7 @@ import Logo from './Logo.jsx';
 const LINKS = [
   ['projects', 'Projetos'],
   ['editor', 'Editor'],
+  ['extensions', 'Extensões'],
   ['settings', 'Configurações'],
 ];
 

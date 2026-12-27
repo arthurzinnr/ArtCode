@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ActivityBar from './components/ActivityBar.jsx';
 import Home from './pages/Home.jsx';
 import Editor from './pages/Editor.jsx';
+import Extensions from './pages/Extensions.jsx';
 import Settings from './pages/Settings.jsx';
 import { useProjects } from './services/useProjects.js';
 import { SETTINGS_KEY, loadSettings, save } from './services/storage.js';
@@ -9,7 +10,7 @@ import { SETTINGS_KEY, loadSettings, save } from './services/storage.js';
 // rotas por "#": o GitHub Pages não precisa de configuração extra
 const readRoute = () => {
   const [page = '', id] = window.location.hash.replace(/^#\/?/, '').split('/');
-  return { page: ['editor', 'settings'].includes(page) ? page : 'projects', id };
+  return { page: ['editor', 'extensions', 'settings'].includes(page) ? page : 'projects', id };
 };
 
 export default function App() {
@@ -34,6 +35,8 @@ export default function App() {
     if (route.page === 'editor') {
       const project = route.id ? projects.find((p) => p.id === route.id) : recent[0];
       page = <Editor key={project?.id} project={project} actions={actions} settings={settings} />;
+    } else if (route.page === 'extensions') {
+      page = <Extensions settings={settings} setSettings={setSettings} />;
     } else if (route.page === 'settings') {
       page = <Settings settings={settings} setSettings={setSettings} />;
     } else {

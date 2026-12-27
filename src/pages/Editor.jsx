@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import FileIcon from '../components/FileIcon.jsx';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
+import QuickOpen from '../components/QuickOpen.jsx';
 import Resizer from '../components/Resizer.jsx';
 import CodeEditor from '../editor/CodeEditor.jsx';
+import { canFormat, enabledExtensions, formatCode } from '../editor/extensions.js';
 import FileTree from '../editor/FileTree.jsx';
 import Output from '../editor/Output.jsx';
 import { useRunner } from '../editor/useRunner.js';
@@ -37,6 +39,13 @@ export default function Editor({ project, actions, settings }) {
   const [live, setLive] = useState(false);
   const [chosen, setChosen] = useState({}); // linguagem escolhida manualmente, por arquivo
   const runner = useRunner();
+  const [quick, setQuick] = useState(false);
+  const [formatting, setFormatting] = useState(false);
+  const [formatError, setFormatError] = useState(null); // { path, text }
+  const editorApi = useRef(null);
+  const formatRef = useRef(null);
+  const latest = useRef(project);
+  latest.current = project;
   const size = (key) => (value) => setLayout((l) => ({ ...l, [key]: value }));
 
   useEffect(() => save(LAYOUT_KEY, layout), [layout]);
@@ -50,6 +59,20 @@ export default function Editor({ project, actions, settings }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Ctrl+P abre a busca de arquivos (e não a impressão); Shift+Alt+F formata
+  useEffect(() => {
+    const onKey = (e) => {
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && !e.shiftKey && !e.altKey && e.code === 'KeyP') setQuick(true);
+      else if (e.shiftKey && e.altKey && !ctrl && e.code === 'KeyF' && formatRef.current) formatRef.current();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   // atualização automática da pré-visualização, depois de uma pausa na digitação
@@ -139,6 +162,28 @@ export default function Editor({ project, actions, settings }) {
   }
 
   const language = chosen[current] ?? languageFor(current).id;
+  const formattable = enabledExtensions(settings).format && current && canFormat(language);
+
+  async function format() {
+    const path = current;
+    const before = project.files[path];
+    setFormatting(true);
+    setFormatError(null);
+    try {
+      const after = await formatCode(language, before);
+      // não sobrescreve o que foi digitado enquanto o Prettier trabalhava
+      if (after !== before && latest.current.files[path] === before) {
+        const position = editorApi.current?.getPosition?.();
+        actions.update(project.id, (p) => ({ files: { ...p.files, [path]: after } }));
+        if (position) setTimeout(() => editorApi.current?.setPosition(position), 0);
+      }
+    } catch (error) {
+      setFormatError({ path, text: error.message });
+    }
+    setFormatting(false);
+  }
+  formatRef.current = formattable && !formatting ? format : null;
+
   const preview = runner.preview;
   const shown = preview ? view : 'code';
 
@@ -168,12 +213,15 @@ export default function Editor({ project, actions, settings }) {
                 {{ code: 'Código', split: 'Dividir', preview: 'Resultado' }[v]}
               </button>
             ))}
+            {formattable && <button onClick={format} disabled={formatting} title="Shift + Alt + F"><Icon name="format" /> {formatting ? 'Formatando…' : 'Formatar'}</button>}
             {(runner.running || preview) && <button onClick={runner.stop}><Icon name="stop" /> {preview ? 'Fechar' : 'Parar'}</button>}
             <button id="run" className="primary" disabled={!current} onClick={run} title="Ctrl + Enter"><Icon name="play" /> Executar</button>
           </span>
         </div>
 
         {current && <div className="breadcrumb muted">{[project.name, ...current.split('/')].join('  ›  ')}</div>}
+
+        {formatError?.path === current && formatError && <div className="format-error" role="alert">{formatError.text}</div>}
 
         <div className="split">
           <div className="code" hidden={shown === 'preview'}>
@@ -186,6 +234,7 @@ export default function Editor({ project, actions, settings }) {
                 settings={settings}
                 onCursor={setCursor}
                 onRun={run}
+                editorApi={editorApi}
               />
             ) : (
               <div className="welcome">
@@ -229,6 +278,10 @@ export default function Editor({ project, actions, settings }) {
           <span className="end">{cursor && `Ln ${cursor.lineNumber}, Col ${cursor.column} · `}salvo automaticamente</span>
         </div>
       </div>
+      {quick && (
+        <QuickOpen files={Object.keys(project.files)} onClose={() => setQuick(false)}
+          onPick={(path) => { open(path); setQuick(false); }} />
+      )}
       {deleting && (
         <ConfirmDialog title={`Excluir "${deleting.name}"?`}
           message={(deleting.isFolder ? 'A pasta e tudo que está dentro dela serão apagados.' : 'O arquivo será apagado.') + ' Isso não pode ser desfeito.'}

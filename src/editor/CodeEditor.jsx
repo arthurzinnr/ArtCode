@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Monaco, { loader } from '@monaco-editor/react';
+import { applyExtensions, enabledExtensions } from './extensions.js';
 
 function defineTheme(monaco) {
   monaco.editor.defineTheme('artcode-dark', {
@@ -9,11 +10,17 @@ function defineTheme(monaco) {
 }
 
 /** Monaco é baixado de um CDN; se falhar (ex.: sem internet), usa um editor simples. */
-export default function CodeEditor({ path, language, value, onChange, settings, onCursor, onRun }) {
+export default function CodeEditor({ path, language, value, onChange, settings, onCursor, onRun, editorApi }) {
   const [status, setStatus] = useState('loading');
   const run = useRef(onRun);
   const editorRef = useRef(null);
   run.current = onRun;
+  const monacoRef = useRef(null);
+  const enabled = enabledExtensions(settings);
+
+  useEffect(() => {
+    if (monacoRef.current) applyExtensions(monacoRef.current, enabled);
+  }, [enabled.emmet, enabled.snippets]);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +67,9 @@ export default function CodeEditor({ path, language, value, onChange, settings, 
         }}
         onMount={(editor, monaco) => {
           editorRef.current = editor;
+          if (editorApi) editorApi.current = editor;
+          monacoRef.current = monaco;
+          applyExtensions(monaco, enabled);
           editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => run.current());
           editor.onDidChangeCursorPosition((e) => onCursor(e.position));
           onCursor(editor.getPosition());
