@@ -10,10 +10,10 @@ export const LANGUAGES = [
   { id: 'json', label: 'JSON', ext: ['json'], run: 'validate' },
   { id: 'xml', label: 'XML', ext: ['xml', 'svg'], run: 'validate' },
   { id: 'java', label: 'Java', ext: ['java'], run: null },
-  { id: 'c', label: 'C', ext: ['c', 'h'], run: null },
-  { id: 'cpp', label: 'C++', ext: ['cpp', 'hpp', 'cc'], run: null },
+  { id: 'c', label: 'C', ext: ['c', 'h'], run: 'c', runExt: ['c'] },
+  { id: 'cpp', label: 'C++', ext: ['cpp', 'hpp', 'cc'], run: 'cpp', runExt: ['cpp', 'cc'] },
   { id: 'csharp', label: 'C#', ext: ['cs'], run: null },
-  { id: 'php', label: 'PHP', ext: ['php'], run: null },
+  { id: 'php', label: 'PHP', ext: ['php'], run: 'php' },
   { id: 'markdown', label: 'Markdown', ext: ['md'], run: null },
   { id: 'plaintext', label: 'Texto puro', ext: ['txt'], run: null },
 ];

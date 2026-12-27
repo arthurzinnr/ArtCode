@@ -30,7 +30,7 @@ export default function Settings({ settings, setSettings }) {
       </div>
 
       <h2>Atalhos</h2>
-      <p className="muted">Ctrl + Enter: executar · Ctrl + F: buscar · Ctrl + H: substituir · Ctrl + P: abrir arquivo · Shift + Alt + F: formatar · F1: todos os comandos</p>
+      <p className="muted">Ctrl + Enter: executar · Ctrl + F: buscar · Ctrl + H: substituir · Ctrl + P: abrir arquivo · Ctrl + Shift + P: comandos · Ctrl + Shift + F: buscar em tudo · Ctrl + S: salvar na pasta · Shift + Alt + F: formatar · F1: todos os comandos</p>
 
       <h2>Linguagens</h2>
       <table className="table">
@@ -45,7 +45,7 @@ export default function Settings({ settings, setSettings }) {
           ))}
         </tbody>
       </table>
-      <p className="muted">Python, TypeScript e SQL são baixados da internet na hora de executar. Projetos ficam só neste navegador.</p>
+      <p className="muted">Algumas linguagens precisam ser instaladas na aba Extensões. Projetos ficam neste navegador.</p>
     </div>
   );
 }

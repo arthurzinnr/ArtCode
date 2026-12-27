@@ -8,12 +8,13 @@ function matches(path, query) {
 }
 
 /** Ctrl+P: abrir um arquivo pelo nome. */
-export default function QuickOpen({ files, onPick, onClose }) {
+export default function QuickOpen({ files: names, commands, onPick, onClose }) {
+  const files = commands ? commands.map((c) => c.label) : names;
   const ref = useRef(null);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const q = query.trim().toLowerCase();
-  const score = (path) => (path.split('/').pop().toLowerCase().includes(q) ? 0 : 1);
+  const score = (path) => ((commands ? path : path.split('/').pop()).toLowerCase().includes(q) ? 0 : 1);
   const found = files.filter((f) => matches(f, q)).sort((a, b) => score(a) - score(b) || a.localeCompare(b)).slice(0, 50);
 
   useEffect(() => {
@@ -34,20 +35,24 @@ export default function QuickOpen({ files, onPick, onClose }) {
   }
 
   return (
-    <dialog ref={ref} className="quick" aria-label="Abrir arquivo"
+    <dialog ref={ref} className="quick" aria-label={commands ? 'Comandos' : 'Abrir arquivo'}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}>
-      <input autoFocus aria-label="Nome do arquivo" placeholder="Abrir arquivo pelo nome…" value={query} spellCheck="false"
+      <input autoFocus aria-label={commands ? 'Comando' : 'Nome do arquivo'} placeholder={commands ? 'Digite um comando…' : 'Abrir arquivo pelo nome…'} value={query} spellCheck="false"
         onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKeyDown} />
       <ul role="listbox">
         {found.map((path, i) => (
           <li key={path} role="option" aria-selected={i === index} onClick={() => onPick(path)} onMouseMove={() => setIndex(i)}>
-            <FileIcon name={path.split('/').pop()} />
-            <span>{path.split('/').pop()}</span>
-            <small className="muted">{path.split('/').slice(0, -1).join('/')}</small>
+            {commands ? <span>{path}</span> : (
+              <>
+                <FileIcon name={path.split('/').pop()} />
+                <span>{path.split('/').pop()}</span>
+                <small className="muted">{path.split('/').slice(0, -1).join('/')}</small>
+              </>
+            )}
           </li>
         ))}
-        {!found.length && <li className="muted">Nenhum arquivo encontrado.</li>}
+        {!found.length && <li className="muted">{commands ? 'Nenhum comando encontrado.' : 'Nenhum arquivo encontrado.'}</li>}
       </ul>
     </dialog>
   );

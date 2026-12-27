@@ -11,6 +11,7 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   extensions: 'M4 4h7v7H4zM4 13h7v7H4zM13 13h7v7h-7zM15.5 3.5l5 5-3.5 3.5-5-5z',
   format: 'M4 6h16M8 11h12M8 16h12M4 21h10',
+  about: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5',
   chevron: 'M9 6l6 6-6 6',
   collapse: 'M5 4h14v16H5zM8 12h8',
   play: 'M7 5l12 7-12 7z',

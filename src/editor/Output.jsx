@@ -1,4 +1,16 @@
-export default function Output({ lines }) {
+import { useState } from 'react';
+
+function Ask({ question, onAnswer }) {
+  const [value, setValue] = useState('');
+  return (
+    <form className="ask" onSubmit={(e) => { e.preventDefault(); onAnswer(value); }}>
+      <span>{question}</span>
+      <input autoFocus aria-label="Resposta para o programa" placeholder="digite e aperte Enter" value={value} onChange={(e) => setValue(e.target.value)} />
+    </form>
+  );
+}
+
+export default function Output({ lines, asking, onAnswer }) {
   return (
     <div className="output" role="log">
       {lines.length === 0 && <div className="muted">Clique em Executar (Ctrl + Enter) para ver o resultado.</div>}
@@ -14,6 +26,7 @@ export default function Output({ lines }) {
           <div key={i} className={line.type}>{line.text}</div>
         ),
       )}
+      {asking !== null && <Ask question={asking} onAnswer={onAnswer} />}
     </div>
   );
 }

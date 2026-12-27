@@ -3,21 +3,22 @@ import { buildPreview, runInWorker, validate } from './runner.js';
 import { runKind } from '../utils/languages.js';
 
 const MAX_LINES = 500;
-const LOADING = { python: 'Python', ts: 'TypeScript', sql: 'SQLite' };
 
 export function useRunner() {
   const [lines, setLines] = useState([]);
   const [preview, setPreview] = useState(null); // { path, html, version }
   const [running, setRunning] = useState(false);
-  const stopRef = useRef(null);
+  const [asking, setAsking] = useState(null); // pergunta feita pelo programa
+  const job = useRef(null);
   const frame = useRef(null);
   const version = useRef(0);
 
   const push = (line) => setLines((l) => [...l.slice(-MAX_LINES + 1), line]);
 
   function stop() {
-    stopRef.current?.();
-    stopRef.current = null;
+    job.current?.stop();
+    job.current = null;
+    setAsking(null);
     setRunning(false);
     setPreview(null);
   }
@@ -28,26 +29,34 @@ export function useRunner() {
     setPreview({ path, html: buildPreview(path, files), version: version.current });
   }
 
-  function run(path, files) {
+  function run(path, files, stdin) {
     stop();
     setLines([]);
     const kind = runKind(path);
-    if (!kind) {
-      push({ type: 'error', text: 'Este tipo de arquivo não é executável. Veja em Configurações quais linguagens rodam.' });
-    } else if (kind === 'preview') {
-      show(path, files);
-    } else if (kind === 'validate') {
-      push(validate(path, files[path]));
-    } else {
-      setRunning(true);
-      if (LOADING[kind]) push({ type: 'info', text: `Carregando ${LOADING[kind]}…` });
-      stopRef.current = runInWorker(kind, path, files, (message) => {
+    if (!kind) return push({ type: 'error', text: 'Este tipo de arquivo não é executável.' });
+    if (kind === 'preview') return show(path, files);
+    if (kind === 'validate') return push(validate(path, files[path]));
+    setRunning(true);
+    push({ type: 'info', text: 'Executando…' });
+    try {
+      job.current = runInWorker(kind, path, files, (message) => {
         if (message.type === 'done') {
           setRunning(false);
+          setAsking(null);
           push({ type: 'info', text: 'Execução concluída.' });
-        } else if (message.type !== 'ready') push(message);
-      });
+        } else if (message.type === 'input') setAsking(message.text);
+        else push(message);
+      }, { stdin });
+    } catch (error) {
+      setRunning(false);
+      push({ type: 'error', text: error.message });
     }
+  }
+
+  function answer(value) {
+    push({ type: 'log', text: asking + value });
+    setAsking(null);
+    job.current?.answer(value);
   }
 
   useEffect(() => {
@@ -56,8 +65,8 @@ export function useRunner() {
       if (e.data?.devia && e.source === frame.current?.contentWindow) push({ type: e.data.type, text: String(e.data.text) });
     };
     window.addEventListener('message', onMessage);
-    return () => { window.removeEventListener('message', onMessage); stopRef.current?.(); };
+    return () => { window.removeEventListener('message', onMessage); job.current?.stop(); };
   }, []);
 
-  return { lines, preview, running, run, stop, show, frame, clear: () => setLines([]) };
+  return { lines, preview, running, asking, answer, run, stop, show, frame, clear: () => setLines([]) };
 }

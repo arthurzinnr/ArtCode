@@ -6,6 +6,7 @@ const LINKS = [
   ['editor', 'Editor'],
   ['extensions', 'Extensões'],
   ['settings', 'Configurações'],
+  ['about', 'Sobre e privacidade'],
 ];
 
 export default function ActivityBar({ current }) {
