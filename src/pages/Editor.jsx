@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import FileIcon from '../components/FileIcon.jsx';
 import Icon from '../components/Icon.jsx';
+import Logo from '../components/Logo.jsx';
 import Resizer from '../components/Resizer.jsx';
 import CodeEditor from '../editor/CodeEditor.jsx';
 import FileTree from '../editor/FileTree.jsx';
@@ -23,7 +25,8 @@ function loadLayout() {
 export default function Editor({ project, actions, settings }) {
   const [tabs, setTabs] = useState(() => {
     const names = project ? Object.keys(project.files).sort() : [];
-    return names.includes('index.html') ? ['index.html'] : names.slice(0, 1);
+    const main = names.find((n) => /(^|\/)(index\.html|main\.\w+)$/i.test(n));
+    return main ? [main] : names.slice(0, 1);
   });
   const [active, setActive] = useState(tabs[0]);
   const [cursor, setCursor] = useState(null);
@@ -60,7 +63,7 @@ export default function Editor({ project, actions, settings }) {
       <div className="page">
         <h1>Editor</h1>
         <p className="muted">Nenhum projeto para abrir.</p>
-        <div><button className="primary" onClick={actions.create}>Novo projeto</button></div>
+        <div><a className="button primary" href="#/projects">Criar um projeto</a></div>
       </div>
     );
   }
@@ -88,52 +91,50 @@ export default function Editor({ project, actions, settings }) {
     if (path === current) setActive(rest.at(-1));
   }
 
-  function askPath(message, initial = '') {
-    const input = window.prompt(message, initial);
-    if (input === null) return null;
-    const path = cleanPath(input);
-    if (!path) window.alert('Nome inválido.');
-    return path;
-  }
+  const inside = (path, base) => path === base || path.startsWith(base + '/');
 
-  function newItem(isFolder) {
-    const path = askPath(isFolder ? 'Nome da pasta (ex.: src/assets):' : 'Nome do arquivo (ex.: src/app.js):');
-    if (!path) return;
-    if (pathTaken(project, path)) return window.alert('Já existe um item com esse nome.');
+  // as funções abaixo devolvem uma mensagem de erro, ou '' quando dá certo
+  function create(input, isFolder) {
+    const path = cleanPath(input);
+    if (!path) return 'Nome inválido.';
+    if (pathTaken(project, path)) return 'Já existe um item com esse nome.';
     if (isFolder) actions.update(project.id, (p) => ({ folders: [...p.folders, path] }));
     else {
       actions.update(project.id, (p) => ({ files: { ...p.files, [path]: '' } }));
       open(path);
     }
+    return '';
   }
 
-  const inside = (path, base) => path === base || path.startsWith(base + '/');
+  // mantém a pasta de cima mesmo que fique vazia
+  const keepParent = (folders, path) => {
+    const parent = parentsOf(path).at(-1);
+    return parent && !folders.includes(parent) ? [...folders, parent] : folders;
+  };
 
-  function rename(node) {
-    const target = askPath('Novo caminho:', node.path);
-    if (!target || target === node.path) return;
+  function move(node, input) {
+    const target = cleanPath(input);
+    if (!target) return 'Nome inválido.';
+    if (target === node.path) return '';
+    if (node.isFolder && target.startsWith(node.path + '/')) return 'Uma pasta não pode ir para dentro dela mesma.';
     const caseOnly = target.toLowerCase() === node.path.toLowerCase();
-    if (!caseOnly && pathTaken(project, target)) return window.alert('Já existe um item com esse nome.');
-    if (node.isFolder && inside(target, node.path)) return window.alert('Uma pasta não pode ir para dentro dela mesma.');
-    const move = (p) => (inside(p, node.path) ? target + p.slice(node.path.length) : p);
+    if (!caseOnly && pathTaken(project, target)) return 'Já existe um item com esse nome.';
+    const rename = (p) => (inside(p, node.path) ? target + p.slice(node.path.length) : p);
     actions.update(project.id, (p) => ({
-      files: Object.fromEntries(Object.entries(p.files).map(([k, v]) => [move(k), v])),
-      folders: p.folders.map(move),
+      files: Object.fromEntries(Object.entries(p.files).map(([k, v]) => [rename(k), v])),
+      folders: keepParent(p.folders.map(rename), node.path),
     }));
-    setTabs((t) => t.map(move));
-    if (current) setActive(move(current));
+    setTabs((t) => t.map(rename));
+    if (current) setActive(rename(current));
+    return '';
   }
 
   function remove(node) {
     if (!window.confirm(`Excluir "${node.path}"${node.isFolder ? ' e tudo que está dentro' : ''}?`)) return;
-    actions.update(project.id, (p) => {
-      const files = Object.fromEntries(Object.entries(p.files).filter(([k]) => !inside(k, node.path)));
-      const folders = p.folders.filter((f) => !inside(f, node.path));
-      // mantém a pasta de cima mesmo que fique vazia
-      const parent = parentsOf(node.path).at(-1);
-      if (parent && !folders.includes(parent)) folders.push(parent);
-      return { files, folders };
-    });
+    actions.update(project.id, (p) => ({
+      files: Object.fromEntries(Object.entries(p.files).filter(([k]) => !inside(k, node.path))),
+      folders: keepParent(p.folders.filter((f) => !inside(f, node.path)), node.path),
+    }));
   }
 
   const language = chosen[current] ?? languageFor(current).id;
@@ -147,9 +148,8 @@ export default function Editor({ project, actions, settings }) {
         active={current}
         width={layout.tree}
         onOpen={open}
-        onNewFile={() => newItem(false)}
-        onNewFolder={() => newItem(true)}
-        onRename={rename}
+        onCreate={create}
+        onMove={move}
         onDelete={remove}
       />
       <Resizer axis="x" value={layout.tree} onChange={size('tree')} min={150} max={420} label="Largura do explorador" />
@@ -157,7 +157,7 @@ export default function Editor({ project, actions, settings }) {
         <div className="tabs">
           {openTabs.map((path) => (
             <span key={path} className={path === current ? 'tab active' : 'tab'}>
-              <button onClick={() => setActive(path)} title={path}>{path.split('/').pop()}</button>
+              <button onClick={() => setActive(path)} title={path}><FileIcon name={path.split('/').pop()} />{path.split('/').pop()}</button>
               <button className="icon" aria-label={`Fechar ${path}`} onClick={() => close(path)}><Icon name="close" size={13} /></button>
             </span>
           ))}
@@ -172,6 +172,8 @@ export default function Editor({ project, actions, settings }) {
           </span>
         </div>
 
+        {current && <div className="breadcrumb muted">{[project.name, ...current.split('/')].join('  ›  ')}</div>}
+
         <div className="split">
           <div className="code" hidden={shown === 'preview'}>
             {current ? (
@@ -185,7 +187,10 @@ export default function Editor({ project, actions, settings }) {
                 onRun={run}
               />
             ) : (
-              <p className="muted pad">Abra ou crie um arquivo.</p>
+              <div className="welcome">
+                <Logo />
+                <p className="muted">Abra um arquivo ou crie um novo no explorador.</p>
+              </div>
             )}
           </div>
           {shown === 'split' && <Resizer axis="x" invert value={layout.preview} onChange={size('preview')} min={220} max={900} label="Largura do resultado" />}

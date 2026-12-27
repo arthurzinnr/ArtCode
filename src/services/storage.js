@@ -6,6 +6,15 @@ export const DEFAULT_SETTINGS = { theme: 'dark', fontSize: 14, wordWrap: true, m
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+export const TEMPLATES = [
+  { id: 'web', label: 'Web', detail: 'HTML, CSS e JavaScript', file: 'index.html' },
+  { id: 'python', label: 'Python', detail: 'main.py', file: 'main.py' },
+  { id: 'empty', label: 'Vazio', detail: 'Sem arquivos' },
+];
+
+export const templateFiles = (id) =>
+  id === 'python' ? { 'main.py': 'print("Olá, ArtCode!")\n' } : id === 'empty' ? {} : undefined;
+
 export function createProject(name, files, folders = []) {
   const title = name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   return {

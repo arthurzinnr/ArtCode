@@ -4,7 +4,7 @@ import Monaco, { loader } from '@monaco-editor/react';
 function defineTheme(monaco) {
   monaco.editor.defineTheme('artcode-dark', {
     base: 'vs-dark', inherit: true, rules: [],
-    colors: { 'editor.background': '#0f0f11', 'editor.lineHighlightBackground': '#18181b', 'minimap.background': '#0f0f11' },
+    colors: { 'editor.background': '#08080a', 'editor.lineHighlightBackground': '#141318', 'minimap.background': '#08080a', 'editorCursor.foreground': '#a678ff', 'editor.selectionBackground': '#8b3ff655' },
   });
 }
 

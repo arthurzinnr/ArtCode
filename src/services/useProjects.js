@@ -48,10 +48,6 @@ export function useProjects() {
     remove(id) {
       setProjects((list) => list.filter((p) => p.id !== id));
     },
-    create() {
-      const name = window.prompt('Nome do novo projeto:')?.trim();
-      if (name) window.location.hash = `/editor/${actions.add(name).id}`;
-    },
   };
 
   return { projects, actions, error };
