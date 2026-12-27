@@ -1,8 +1,8 @@
 import JSZip from 'jszip';
 import { cleanPath, parentsOf } from '../utils/files.js';
 
-const MAX_ZIP = 10 * 1024 * 1024;
-const MAX_TEXT = 2 * 1024 * 1024; // o localStorage comporta poucos MB
+const MAX_ZIP = 20 * 1024 * 1024;
+const MAX_TEXT = 10 * 1024 * 1024;
 const IGNORE = /(^|\/)(__MACOSX|\.git|node_modules)(\/|$)|(^|\/)\.DS_Store$/;
 
 export async function exportZip(project) {
@@ -19,7 +19,7 @@ export async function exportZip(project) {
 
 /** Lê um ZIP e devolve { files, folders, skipped }. Arquivos binários são ignorados. */
 export async function importZip(file) {
-  if (file.size > MAX_ZIP) throw new Error('O ZIP passa de 10 MB.');
+  if (file.size > MAX_ZIP) throw new Error('O ZIP passa de 20 MB.');
   let zip;
   try {
     zip = await JSZip.loadAsync(file);
@@ -53,7 +53,7 @@ export async function importZip(file) {
       continue;
     }
     total += text.length;
-    if (total > MAX_TEXT) throw new Error('O projeto é grande demais para salvar no navegador (limite de 2 MB de texto).');
+    if (total > MAX_TEXT) throw new Error('O projeto é grande demais para importar (limite de 10 MB de texto).');
     files[path] = text;
   }
   if (!Object.keys(files).length) throw new Error('Nenhum arquivo de texto encontrado no ZIP.');

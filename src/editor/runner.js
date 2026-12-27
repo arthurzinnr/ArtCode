@@ -1,7 +1,7 @@
 // Executa o código do usuário isolado da página principal.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-
-export const canRun = (path) => /\.(html?|js|mjs|py)$/i.test(path ?? '');
+const TYPESCRIPT = 'https://cdn.jsdelivr.net/npm/typescript@5.6.3/lib/typescript.js';
+const SQLJS = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/';
 
 const FORMAT = `const fmt = (v) => { if (typeof v === 'string') return v; if (v instanceof Error) return String(v);
   try { return JSON.stringify(v) ?? String(v); } catch { return String(v); } };`;
@@ -39,9 +39,51 @@ const PY_WORKER = `onmessage = async (e) => {
   postMessage({ type: 'done' });
 };`;
 
-/** Roda um arquivo .js ou .py em um Web Worker. Retorna a função que interrompe. */
-export function runInWorker(path, files, onMessage) {
-  const source = path.endsWith('.py') ? PY_WORKER : JS_WORKER;
+// TypeScript é convertido para JavaScript antes de rodar (tipos são checados só no editor)
+const TS_WORKER = JS_WORKER.replace('onmessage = async (e) => {\n  try {', `onmessage = async (e) => {
+  try {
+    importScripts('${TYPESCRIPT}');
+    const out = ts.transpileModule(e.data.code, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
+    if (out.diagnostics.length) throw new SyntaxError(out.diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join(' | '));
+    e = { data: { code: out.outputText } };`);
+
+const SQL_WORKER = `onmessage = async (e) => {
+  try {
+    importScripts('${SQLJS}sql-wasm.js');
+    const SQL = await initSqlJs({ locateFile: (file) => '${SQLJS}' + file });
+    const db = new SQL.Database();
+    const results = db.exec(e.data.code);
+    for (const { columns, values } of results) {
+      postMessage({ type: 'table', columns, rows: values.slice(0, 200) });
+      if (values.length > 200) postMessage({ type: 'info', text: 'Mostrando 200 de ' + values.length + ' linhas.' });
+    }
+    if (!results.length) postMessage({ type: 'log', text: 'Comandos executados. Nenhuma linha retornada.' });
+    db.close();
+  } catch (err) {
+    postMessage({ type: 'error', text: String(err.message || err) });
+  }
+  postMessage({ type: 'done' });
+};`;
+
+const WORKERS = { js: JS_WORKER, ts: TS_WORKER, python: PY_WORKER, sql: SQL_WORKER };
+
+/** Confere a sintaxe de JSON ou XML. */
+export function validate(path, content) {
+  if (/\.json$/i.test(path)) {
+    try {
+      JSON.parse(content);
+      return { type: 'info', text: 'JSON válido.' };
+    } catch (err) {
+      return { type: 'error', text: err.message };
+    }
+  }
+  const problem = new DOMParser().parseFromString(content, 'application/xml').querySelector('parsererror');
+  return problem ? { type: 'error', text: problem.textContent } : { type: 'info', text: 'XML válido.' };
+}
+
+/** Roda um arquivo em um Web Worker. Retorna a função que interrompe. */
+export function runInWorker(kind, path, files, onMessage) {
+  const source = WORKERS[kind];
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const worker = new Worker(url);
   const stop = () => { worker.terminate(); URL.revokeObjectURL(url); };

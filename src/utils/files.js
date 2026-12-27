@@ -1,15 +1,3 @@
-const LANGUAGES = {
-  js: 'javascript', jsx: 'javascript', mjs: 'javascript', ts: 'typescript', tsx: 'typescript',
-  html: 'html', css: 'css', json: 'json', md: 'markdown', py: 'python', java: 'java',
-  c: 'c', cpp: 'cpp', cs: 'csharp', go: 'go', rs: 'rust', php: 'php', sql: 'sql',
-  yml: 'yaml', yaml: 'yaml', sh: 'shell', xml: 'xml', svg: 'xml',
-};
-
-export function languageOf(path) {
-  const ext = path.split('.').pop().toLowerCase();
-  return Object.hasOwn(LANGUAGES, ext) ? LANGUAGES[ext] : 'plaintext';
-}
-
 /** Normaliza um caminho; retorna null se for inválido. */
 export function cleanPath(input) {
   const parts = String(input ?? '').replace(/\\/g, '/').split('/').map((p) => p.trim()).filter(Boolean);

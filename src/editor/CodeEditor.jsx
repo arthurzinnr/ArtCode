@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import Monaco, { loader } from '@monaco-editor/react';
-import { languageOf } from '../utils/files.js';
+
+function defineTheme(monaco) {
+  monaco.editor.defineTheme('artcode-dark', {
+    base: 'vs-dark', inherit: true, rules: [],
+    colors: { 'editor.background': '#0f0f11', 'editor.lineHighlightBackground': '#18181b', 'minimap.background': '#0f0f11' },
+  });
+}
 
 /** Monaco é baixado de um CDN; se falhar (ex.: sem internet), usa um editor simples. */
-export default function CodeEditor({ path, value, onChange, theme, fontSize, onCursor, onRun }) {
-  const run = useRef(onRun);
-  run.current = onRun;
+export default function CodeEditor({ path, language, value, onChange, settings, onCursor, onRun }) {
   const [status, setStatus] = useState('loading');
+  const run = useRef(onRun);
+  const editorRef = useRef(null);
+  run.current = onRun;
 
   useEffect(() => {
     let active = true;
@@ -17,20 +24,19 @@ export default function CodeEditor({ path, value, onChange, theme, fontSize, onC
     return () => { active = false; };
   }, []);
 
+  // um arquivo recriado com o mesmo nome não deve mostrar o conteúdo antigo
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (editor && editor.getValue() !== value) editor.setValue(value);
+  }, [path]);
+
   if (status === 'loading') return <p className="muted pad">Carregando editor…</p>;
 
   if (status === 'failed') {
     return (
       <>
         <p className="muted pad">Não foi possível carregar o Monaco. Usando o editor simples.</p>
-        <textarea
-          className="plain-editor"
-          aria-label={`Conteúdo de ${path}`}
-          spellCheck="false"
-          style={{ fontSize }}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        <textarea className="plain-editor" aria-label="Código" spellCheck="false" style={{ fontSize: settings.fontSize }} value={value} onChange={(e) => onChange(e.target.value)} />
       </>
     );
   }
@@ -38,17 +44,26 @@ export default function CodeEditor({ path, value, onChange, theme, fontSize, onC
   return (
     <div className="monaco">
       <Monaco
-        key={path}
         path={path}
-        language={languageOf(path)}
+        language={language}
         value={value}
         onChange={(v) => onChange(v ?? '')}
-        theme={theme === 'dark' ? 'vs-dark' : 'light'}
-        options={{ fontSize, minimap: { enabled: true }, automaticLayout: true, scrollBeyondLastLine: false, wordWrap: 'on', formatOnPaste: true }}
+        theme={settings.theme === 'dark' ? 'artcode-dark' : 'light'}
+        beforeMount={defineTheme}
+        options={{
+          fontSize: settings.fontSize,
+          minimap: { enabled: settings.minimap },
+          wordWrap: settings.wordWrap ? 'on' : 'off',
+          automaticLayout: true,
+          scrollBeyondLastLine: false,
+          formatOnPaste: true,
+        }}
         onMount={(editor, monaco) => {
+          editorRef.current = editor;
           editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => run.current());
           editor.onDidChangeCursorPosition((e) => onCursor(e.position));
           onCursor(editor.getPosition());
+          editor.focus();
         }}
       />
     </div>

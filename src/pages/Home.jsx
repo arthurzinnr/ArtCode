@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { exportZip, importZip } from '../services/zip.js';
 import { describe } from '../utils/files.js';
 
-export default function Projects({ projects, actions }) {
+export default function Home({ projects, actions }) {
   const input = useRef(null);
   const [message, setMessage] = useState('');
 
@@ -33,7 +33,10 @@ export default function Projects({ projects, actions }) {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>My Projects</h1>
+        <div>
+          <h1>Projetos</h1>
+          <p className="muted">Aprenda programação. Construa suas ideias.</p>
+        </div>
         <div className="row">
           <button onClick={() => input.current.click()}>Importar ZIP</button>
           <button className="primary" onClick={actions.create}>Novo projeto</button>

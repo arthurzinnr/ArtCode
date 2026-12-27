@@ -1,17 +1,40 @@
 import { useEffect, useState } from 'react';
+import Icon from '../components/Icon.jsx';
+import Resizer from '../components/Resizer.jsx';
 import CodeEditor from '../editor/CodeEditor.jsx';
 import FileTree from '../editor/FileTree.jsx';
-import Terminal from '../editor/Terminal.jsx';
+import Output from '../editor/Output.jsx';
 import { useRunner } from '../editor/useRunner.js';
-import { canRun } from '../editor/runner.js';
-import { cleanPath, languageOf, parentsOf, pathTaken } from '../utils/files.js';
+import { save } from '../services/storage.js';
+import { cleanPath, parentsOf, pathTaken } from '../utils/files.js';
+import { LANGUAGES, capability, languageFor, runKind } from '../utils/languages.js';
+
+const LAYOUT_KEY = 'artcode.layout';
+const DEFAULT_LAYOUT = { tree: 220, panel: 200, preview: 440 };
+
+function loadLayout() {
+  try {
+    return { ...DEFAULT_LAYOUT, ...JSON.parse(localStorage.getItem(LAYOUT_KEY)) };
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
 
 export default function Editor({ project, actions, settings }) {
-  const [tabs, setTabs] = useState(() => (project ? Object.keys(project.files).sort().slice(0, 1) : []));
+  const [tabs, setTabs] = useState(() => {
+    const names = project ? Object.keys(project.files).sort() : [];
+    return names.includes('index.html') ? ['index.html'] : names.slice(0, 1);
+  });
   const [active, setActive] = useState(tabs[0]);
-  const [panel, setPanel] = useState('output');
   const [cursor, setCursor] = useState(null);
+  const [layout, setLayout] = useState(loadLayout);
+  const [view, setView] = useState('split'); // code | split | preview
+  const [live, setLive] = useState(false);
+  const [chosen, setChosen] = useState({}); // linguagem escolhida manualmente, por arquivo
   const runner = useRunner();
+  const size = (key) => (value) => setLayout((l) => ({ ...l, [key]: value }));
+
+  useEffect(() => save(LAYOUT_KEY, layout), [layout]);
 
   // Ctrl+Enter executa; Ctrl+S não abre o "salvar página" do navegador
   useEffect(() => {
@@ -23,6 +46,14 @@ export default function Editor({ project, actions, settings }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // atualização automática da pré-visualização, depois de uma pausa na digitação
+  useEffect(() => {
+    const page = runner.preview?.path;
+    if (!live || !page || !Object.hasOwn(project.files, page)) return;
+    const timer = setTimeout(() => runner.show(page, project.files), 700);
+    return () => clearTimeout(timer);
+  }, [project?.files, live]);
 
   if (!project) {
     return (
@@ -38,10 +69,12 @@ export default function Editor({ project, actions, settings }) {
   const openTabs = tabs.filter((t) => Object.hasOwn(project.files, t));
   const current = openTabs.includes(active) ? active : openTabs[0];
 
-  function run(path = current) {
-    if (!path) return;
-    setPanel('output');
-    runner.run(path, project.files);
+  function run() {
+    if (!current) return;
+    // CSS não roda sozinho: executa a página HTML do projeto
+    const page = /\.css$/i.test(current) && Object.keys(project.files).find((f) => /(^|\/)index\.html?$/i.test(f));
+    runner.run(page || current, project.files);
+    if (runKind(page || current) !== 'preview') setView('split');
   }
 
   function open(path) {
@@ -103,78 +136,91 @@ export default function Editor({ project, actions, settings }) {
     });
   }
 
+  const language = chosen[current] ?? languageFor(current).id;
+  const preview = runner.preview;
+  const shown = preview ? view : 'code';
+
   return (
     <div className="editor">
       <FileTree
         project={project}
         active={current}
+        width={layout.tree}
         onOpen={open}
         onNewFile={() => newItem(false)}
         onNewFolder={() => newItem(true)}
         onRename={rename}
         onDelete={remove}
       />
+      <Resizer axis="x" value={layout.tree} onChange={size('tree')} min={150} max={420} label="Largura do explorador" />
       <div className="workspace">
         <div className="tabs">
           {openTabs.map((path) => (
             <span key={path} className={path === current ? 'tab active' : 'tab'}>
               <button onClick={() => setActive(path)} title={path}>{path.split('/').pop()}</button>
-              <button className="icon" aria-label={`Fechar ${path}`} onClick={() => close(path)}>×</button>
+              <button className="icon" aria-label={`Fechar ${path}`} onClick={() => close(path)}><Icon name="close" size={13} /></button>
             </span>
           ))}
           <span className="actions">
-            {(runner.running || runner.preview) && <button onClick={runner.stop}>■ Parar</button>}
-            <button id="run" className="primary" disabled={!current} onClick={() => run()} title="Ctrl + Enter">▶ Executar</button>
+            {preview && ['code', 'split', 'preview'].map((v) => (
+              <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
+                {{ code: 'Código', split: 'Dividir', preview: 'Resultado' }[v]}
+              </button>
+            ))}
+            {(runner.running || preview) && <button onClick={runner.stop}><Icon name="stop" /> {preview ? 'Fechar' : 'Parar'}</button>}
+            <button id="run" className="primary" disabled={!current} onClick={run} title="Ctrl + Enter"><Icon name="play" /> Executar</button>
           </span>
         </div>
+
         <div className="split">
-          <div className="code">
+          <div className="code" hidden={shown === 'preview'}>
             {current ? (
               <CodeEditor
                 path={`${project.id}/${current}`}
+                language={language}
                 value={project.files[current]}
                 onChange={(text) => actions.update(project.id, (p) => ({ files: { ...p.files, [current]: text } }))}
-                theme={settings.theme}
-                fontSize={settings.fontSize}
+                settings={settings}
                 onCursor={setCursor}
-                onRun={() => run()}
+                onRun={run}
               />
             ) : (
               <p className="muted pad">Abra ou crie um arquivo.</p>
             )}
           </div>
-          {runner.preview && (
-            <iframe
-              key={runner.preview.id}
-              ref={runner.frame}
-              className="preview"
-              title="Pré-visualização"
-              sandbox="allow-scripts allow-modals allow-forms"
-              srcDoc={runner.preview.html}
-            />
-          )}
-        </div>
-        <div className="panel">
-          <div className="panel-tabs">
-            <button aria-pressed={panel === 'output' || !settings.showTerminal} onClick={() => setPanel('output')}>Saída</button>
-            {settings.showTerminal && <button aria-pressed={panel === 'terminal'} onClick={() => setPanel('terminal')}>Terminal (simulado)</button>}
-          </div>
-          {(panel === 'output' || !settings.showTerminal) && (
-            <div className="output" role="log">
-              {runner.lines.length === 0 && <div className="muted">Clique em Executar (Ctrl + Enter) para ver o resultado.</div>}
-              {runner.lines.map((line, i) => <div key={i} className={line.type}>{line.text}</div>)}
+          {shown === 'split' && <Resizer axis="x" invert value={layout.preview} onChange={size('preview')} min={220} max={900} label="Largura do resultado" />}
+          {preview && (
+            <div className="preview" hidden={shown === 'code'} style={shown === 'preview' ? { flex: 1 } : { '--preview': `${layout.preview}px` }}>
+              <div className="preview-bar">
+                <span className="muted">{preview.path}</span>
+                <label><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Atualizar sozinho</label>
+              </div>
+              <iframe key={preview.version} ref={runner.frame} title="Pré-visualização" sandbox="allow-scripts allow-modals allow-forms" srcDoc={preview.html} />
             </div>
           )}
-          {settings.showTerminal && <Terminal project={project} onRun={run} hidden={panel !== 'terminal'} />}
         </div>
+
+        <Resizer axis="y" invert value={layout.panel} onChange={size('panel')} min={80} max={500} label="Altura do console" />
+        <div className="panel" style={{ height: layout.panel }}>
+          <div className="panel-bar">
+            <strong>Console</strong>
+            {runner.running && <span role="status" className="muted">executando…</span>}
+            <button onClick={runner.clear}>Limpar</button>
+          </div>
+          <Output lines={runner.lines} />
+        </div>
+
         <div className="statusbar">
-          <span>
-            {current && languageOf(current) === 'plaintext'
-              ? 'Texto puro: renomeie com extensão (.js, .py, .html) para ter cores'
-              : current && languageOf(current)}
-          </span>
-          {current && !canRun(current) && <span>não executável</span>}
-          <span className="end">{cursor && `Ln ${cursor.lineNumber}, Col ${cursor.column}`} · salvo automaticamente</span>
+          {current && (
+            <>
+              <select aria-label="Linguagem do arquivo" value={language} onChange={(e) => setChosen((c) => ({ ...c, [current]: e.target.value }))}>
+                {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </select>
+              <span>{capability(runKind(current))}</span>
+              {!current.includes('.') && <span>Sem extensão: renomeie (ex.: .py, .js) para executar</span>}
+            </>
+          )}
+          <span className="end">{cursor && `Ln ${cursor.lineNumber}, Col ${cursor.column} · `}salvo automaticamente</span>
         </div>
       </div>
     </div>

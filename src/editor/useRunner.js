@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildPreview, canRun, runInWorker } from './runner.js';
+import { buildPreview, runInWorker, validate } from './runner.js';
+import { runKind } from '../utils/languages.js';
 
 const MAX_LINES = 500;
+const LOADING = { python: 'Python', ts: 'TypeScript', sql: 'SQLite' };
 
 export function useRunner() {
   const [lines, setLines] = useState([]);
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState(null); // { path, html, version }
   const [running, setRunning] = useState(false);
   const stopRef = useRef(null);
   const frame = useRef(null);
+  const version = useRef(0);
 
-  const push = (type, text) => setLines((l) => [...l.slice(-MAX_LINES + 1), { type, text }]);
+  const push = (line) => setLines((l) => [...l.slice(-MAX_LINES + 1), line]);
 
   function stop() {
     stopRef.current?.();
@@ -19,21 +22,30 @@ export function useRunner() {
     setPreview(null);
   }
 
+  function show(path, files) {
+    version.current += 1;
+    setLines([]);
+    setPreview({ path, html: buildPreview(path, files), version: version.current });
+  }
+
   function run(path, files) {
     stop();
     setLines([]);
-    if (!canRun(path)) {
-      push('error', 'Para executar, o arquivo precisa terminar em .html, .js ou .py. Use o botão ✎ para renomear.');
-    } else if (/\.html?$/i.test(path)) {
-      setPreview({ html: buildPreview(path, files), id: Date.now() });
+    const kind = runKind(path);
+    if (!kind) {
+      push({ type: 'error', text: 'Este tipo de arquivo não é executável. Veja em Configurações quais linguagens rodam.' });
+    } else if (kind === 'preview') {
+      show(path, files);
+    } else if (kind === 'validate') {
+      push(validate(path, files[path]));
     } else {
       setRunning(true);
-      if (path.endsWith('.py')) push('info', 'Carregando Python… a primeira vez pode demorar.');
-      stopRef.current = runInWorker(path, files, ({ type, text }) => {
-        if (type === 'done') {
+      if (LOADING[kind]) push({ type: 'info', text: `Carregando ${LOADING[kind]}…` });
+      stopRef.current = runInWorker(kind, path, files, (message) => {
+        if (message.type === 'done') {
           setRunning(false);
-          push('info', 'Execução concluída.');
-        } else if (type !== 'ready') push(type, text);
+          push({ type: 'info', text: 'Execução concluída.' });
+        } else if (message.type !== 'ready') push(message);
       });
     }
   }
@@ -41,11 +53,11 @@ export function useRunner() {
   useEffect(() => {
     // aceita mensagens somente do quadro de pré-visualização
     const onMessage = (e) => {
-      if (e.data?.devia && e.source === frame.current?.contentWindow) push(e.data.type, String(e.data.text));
+      if (e.data?.devia && e.source === frame.current?.contentWindow) push({ type: e.data.type, text: String(e.data.text) });
     };
     window.addEventListener('message', onMessage);
     return () => { window.removeEventListener('message', onMessage); stopRef.current?.(); };
   }, []);
 
-  return { lines, preview, running, run, stop, frame };
+  return { lines, preview, running, run, stop, show, frame, clear: () => setLines([]) };
 }
